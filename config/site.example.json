@@ -1,0 +1,36 @@
+{
+  "name": "Azalea SMP",
+  "tagline": "A survival world and a creative world for the Azalea community.",
+  "announcement": null,
+  "discordInvite": "bdF8vZzP8f",
+  "timezone": "America/Denver",
+  "servers": [
+    {
+      "key": "survival",
+      "name": "Survival",
+      "address": "azalea.pyxrs.com",
+      "pingHost": "172.31.253.1",
+      "pingPort": 25566,
+      "map": "https://maps.pyxrs.com/azalea-survival/",
+      "description": "The main world. Hard difficulty, whitelist only."
+    },
+    {
+      "key": "creative",
+      "name": "Creative",
+      "address": "creative.azalea.pyxrs.com",
+      "pingHost": "172.31.253.1",
+      "pingPort": 25567,
+      "map": "https://maps.pyxrs.com/azalea-creative/",
+      "description": "Build and test ideas with unlimited blocks.",
+      "sleeps": true
+    }
+  ],
+  "recommendedMods": [
+    { "name": "Simple Voice Chat", "url": "https://modrinth.com/plugin/simple-voice-chat", "why": "Talk to players near you in game." },
+    { "name": "Distant Horizons", "url": "https://modrinth.com/mod/distanthorizons", "why": "See terrain far past your render distance. Survival sends it to you." },
+    { "name": "AppleSkin", "url": "https://modrinth.com/mod/appleskin", "why": "Shows hunger and saturation from food." },
+    { "name": "Jade", "url": "https://modrinth.com/mod/jade", "why": "Names the block or mob you're looking at." }
+  ],
+  "rules": [],
+  "hiddenPlayers": []
+}

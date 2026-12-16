@@ -1,0 +1,14 @@
+{
+  "nodeModulesDir": "auto",
+  "tasks": {
+    "build": "deno run -A npm:vite@8.4.2 build web",
+    "dev": "deno run -A npm:vite@8.4.2 web",
+    "check": "deno check server/main.ts"
+  },
+  "imports": {
+    "svelte": "npm:svelte@5.60.2",
+    "vite": "npm:vite@8.4.2",
+    "@sveltejs/vite-plugin-svelte": "npm:@sveltejs/vite-plugin-svelte@7.3.3",
+    "@fontsource-variable/inter": "npm:@fontsource-variable/inter@5.2.8"
+  }
+}
