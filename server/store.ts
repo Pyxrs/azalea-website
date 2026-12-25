@@ -1,5 +1,5 @@
 // What the website records itself: player counts every 5 minutes and play sessions.
-// SQLite (node:sqlite, built into Deno) at /data/azalea.db.
+// SQLite (node:sqlite, built into Bun) at /data/azalea.db.
 import { DatabaseSync } from "node:sqlite";
 
 export const STEP = 300; // seconds per recorded bucket

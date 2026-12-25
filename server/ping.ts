@@ -1,6 +1,7 @@
 // Minecraft Java "server list ping" (the request the multiplayer screen sends):
 // handshake with next state 1, then a status request; the reply is one JSON document.
 // https://minecraft.wiki/w/Java_Edition_protocol/Server_List_Ping
+import { connect } from "node:net";
 
 export interface PingResult {
   online: number;
@@ -48,30 +49,22 @@ export function chatText(c: unknown): string {
 
 export async function ping(host: string, port: number, vhost: string, timeoutMs = 5000): Promise<PingResult> {
   const started = performance.now();
-  const conn = await Promise.race([
-    Deno.connect({ hostname: host, port }),
-    new Promise<never>((_, rej) => setTimeout(() => rej(new Error("connect timeout")), timeoutMs)),
-  ]);
-  const timer = setTimeout(() => {
-    try {
-      conn.close();
-    } catch { /* closed */ }
-  }, timeoutMs);
+  const conn = connect({ host, port });
+  const timer = setTimeout(() => conn.destroy(new Error("timeout")), timeoutMs);
+  conn.once("connect", () => timer.refresh()); // as long again for the reply
+  conn.on("error", () => {}); // reading reports it
   try {
     const hs = [...varint(774), ...str(vhost), (port >> 8) & 0xff, port & 0xff, ...varint(1)];
-    await conn.write(packet(0, hs));
-    await conn.write(packet(0, []));
+    conn.write(packet(0, hs));
+    conn.write(packet(0, []));
 
     let buf = new Uint8Array(0);
-    const chunk = new Uint8Array(16384);
+    const chunks = conn[Symbol.asyncIterator]();
     const need = async (n: number) => {
       while (buf.length < n) {
-        const r = await conn.read(chunk);
-        if (r === null) throw new Error("connection closed");
-        const next = new Uint8Array(buf.length + r);
-        next.set(buf);
-        next.set(chunk.subarray(0, r), buf.length);
-        buf = next;
+        const r = await chunks.next();
+        if (r.done) throw new Error("connection closed");
+        buf = new Uint8Array(Buffer.concat([buf, r.value]));
         if (buf.length > 1 << 21) throw new Error("reply too large");
       }
     };
@@ -110,8 +103,6 @@ export async function ping(host: string, port: number, vhost: string, timeoutMs 
     };
   } finally {
     clearTimeout(timer);
-    try {
-      conn.close();
-    } catch { /* closed */ }
+    conn.destroy();
   }
 }

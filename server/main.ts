@@ -3,13 +3,15 @@
 //
 // Env: AZALEA_CONFIG (/config/site.json), AZALEA_DATA (/data), AZALEA_IMPORT (/import),
 //      AZALEA_DIST (/app/dist), AZALEA_GALLERY (/gallery), PORT (8080)
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { loadConfig, ServerConfig } from "./config.ts";
 import { ping } from "./ping.ts";
 import { Store, STEP } from "./store.ts";
 import { Imports } from "./imports.ts";
 import { Analytics, RANGES, validZone } from "./analytics.ts";
 
-const env = (k: string, d: string) => Deno.env.get(k) ?? d;
+const env = (k: string, d: string) => process.env[k] ?? d;
 const cfg = loadConfig(env("AZALEA_CONFIG", "/config/site.json"));
 const DATA = env("AZALEA_DATA", "/data");
 const DIST = env("AZALEA_DIST", "/app/dist");
@@ -17,7 +19,7 @@ const PORT = Number(env("PORT", "8080"));
 const POLL_MS = 30_000;
 const GALLERY = env("AZALEA_GALLERY", "/gallery");
 
-Deno.mkdirSync(`${DATA}/skins`, { recursive: true });
+mkdirSync(`${DATA}/skins`, { recursive: true });
 const store = new Store(`${DATA}/azalea.db`);
 const imports = new Imports(env("AZALEA_IMPORT", "/import"));
 const analytics = new Analytics(cfg, store, imports);
@@ -184,20 +186,20 @@ async function skin(uuid: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const missing = `${DATA}/skins/${uuid}.none`;
   for (const [p, isSkin] of [[path, true], [missing, false]] as const) {
     try {
-      const st = Deno.statSync(p);
-      if (Date.now() - (st.mtime?.getTime() ?? 0) < 12 * 3600_000) return isSkin ? Deno.readFileSync(p) : null;
+      const st = statSync(p);
+      if (Date.now() - st.mtimeMs < 12 * 3600_000) return isSkin ? readFileSync(p) : null;
     } catch { /* not cached */ }
   }
   let job = skinFetches.get(uuid);
   if (!job) {
     job = fetchSkin(uuid).then((b) => {
-      if (b) Deno.writeFileSync(path, b);
-      else Deno.writeTextFileSync(missing, "");
+      if (b) writeFileSync(path, b);
+      else writeFileSync(missing, "");
       return b;
     }).catch((e) => {
       log(`skin ${uuid}:`, e instanceof Error ? e.message : e);
       try {
-        return Deno.readFileSync(path); // stale copy beats nothing
+        return readFileSync(path); // stale copy beats nothing
       } catch {
         return null;
       }
@@ -222,19 +224,19 @@ const SAFE_NAME = /^[A-Za-z0-9 ._()\-]{1,120}$/;
 function gallery(): { file: string; caption: string; t: number }[] {
   let captions: Record<string, string> = {};
   try {
-    captions = JSON.parse(Deno.readTextFileSync(`${GALLERY}/captions.json`));
+    captions = JSON.parse(readFileSync(`${GALLERY}/captions.json`, "utf8"));
   } catch { /* none */ }
   const out = [];
   try {
-    for (const e of Deno.readDirSync(GALLERY)) {
+    for (const e of readdirSync(GALLERY, { withFileTypes: true })) {
       const ext = e.name.slice(e.name.lastIndexOf(".")).toLowerCase();
-      if (!e.isFile || !IMAGE_TYPES[ext] || !SAFE_NAME.test(e.name) || e.name.startsWith(".")) continue;
-      const st = Deno.statSync(`${GALLERY}/${e.name}`);
+      if (!e.isFile() || !IMAGE_TYPES[ext] || !SAFE_NAME.test(e.name) || e.name.startsWith(".")) continue;
+      const st = statSync(`${GALLERY}/${e.name}`);
       if (st.size > 25_000_000) continue;
       out.push({
         file: e.name,
         caption: String(captions[e.name] ?? "").slice(0, 300),
-        t: Math.floor((st.mtime?.getTime() ?? 0) / 1000),
+        t: Math.floor(st.mtimeMs / 1000),
       });
     }
   } catch { /* no folder */ }
@@ -304,10 +306,10 @@ async function staticFile(path: string): Promise<Response | null> {
   if (path.includes("..") || path.includes("\0")) return null;
   const file = `${DIST}${path}`;
   try {
-    const st = await Deno.stat(file);
-    if (!st.isFile) return null;
+    const st = await stat(file);
+    if (!st.isFile()) return null;
     const ext = path.slice(path.lastIndexOf("."));
-    return new Response(await Deno.readFile(file), {
+    return new Response(await readFile(file), {
       headers: {
         "Content-Type": TYPES[ext] ?? "application/octet-stream",
         "Cache-Control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300",
@@ -321,7 +323,7 @@ async function staticFile(path: string): Promise<Response | null> {
 
 let indexHtml: Uint8Array<ArrayBuffer> | null = null;
 async function page(status = 200) {
-  indexHtml ??= await Deno.readFile(`${DIST}/index.html`);
+  indexHtml ??= await readFile(`${DIST}/index.html`);
   return new Response(indexHtml, {
     status,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...SECURITY_HEADERS },
@@ -402,8 +404,9 @@ async function handle(req: Request): Promise<Response> {
     const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
     if (SAFE_NAME.test(name) && IMAGE_TYPES[ext] && !name.startsWith(".")) {
       try {
-        const file = await Deno.open(`${GALLERY}/${name}`);
-        return new Response(file.readable, {
+        const file = `${GALLERY}/${name}`;
+        await stat(file);
+        return new Response(Bun.file(file), {
           headers: { "Content-Type": IMAGE_TYPES[ext], "Cache-Control": "public, max-age=3600", ...SECURITY_HEADERS },
         });
       } catch { /* missing */ }
@@ -446,11 +449,17 @@ await pollAll();
 setInterval(pollAll, POLL_MS);
 setInterval(refreshDiscord, 600_000);
 
-Deno.serve({ port: PORT, hostname: "0.0.0.0", onListen: () => log(`listening on :${PORT}`) }, async (req) => {
-  try {
-    return await handle(req);
-  } catch (e) {
-    log("error:", e);
-    return json({ error: "server error" }, 0, 500);
-  }
+Bun.serve({
+  port: PORT,
+  hostname: "0.0.0.0",
+  idleTimeout: 0, // Bun's default of 10 s would cut off /api/live between keepalives
+  async fetch(req) {
+    try {
+      return await handle(req);
+    } catch (e) {
+      log("error:", e);
+      return json({ error: "server error" }, 0, 500);
+    }
+  },
 });
+log(`listening on :${PORT}`);

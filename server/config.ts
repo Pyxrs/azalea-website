@@ -1,5 +1,6 @@
 // Site settings: /config/site.json (mounted read-only; edit it and restart the container).
 // config/site.example.json in the repo documents every field.
+import { readFileSync } from "node:fs";
 
 export interface ServerConfig {
   key: string; // "survival" / "creative": also the folder name under /import
@@ -37,7 +38,7 @@ const DEFAULTS: SiteConfig = {
 };
 
 export function loadConfig(path: string): SiteConfig {
-  const raw = JSON.parse(Deno.readTextFileSync(path));
+  const raw = JSON.parse(readFileSync(path, "utf8"));
   const cfg = { ...DEFAULTS, ...raw } as SiteConfig;
   for (const s of cfg.servers) {
     if (!/^[a-z0-9-]+$/.test(s.key)) throw new Error(`bad server key ${s.key}`);

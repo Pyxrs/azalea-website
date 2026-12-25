@@ -1,0 +1,20 @@
+{
+  "name": "azalea-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun --bun vite build web",
+    "dev": "bun --bun vite web",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "svelte": "5.60.2",
+    "vite": "8.4.2"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,7 +1,7 @@
 # Azalea SMP website
 
 https://azalea.pyxrs.com: live server status, both BlueMaps, player-count history,
-leaderboards and player pages, and how to join. It's a Deno server with a Svelte 5
+leaderboards and player pages, and how to join. It's a Bun server with a Svelte 5
 page built by Vite. It runs on `lab` as the `azalea` container. It used to be a
 static Vite page on GitHub Pages; Pages was turned off on 2026-12-16.
 
@@ -42,9 +42,15 @@ cd /srv/docker
 sudo docker compose build azalea && sudo docker compose up -d azalea
 ```
 
-The type check, `deno check server/main.ts`, runs in the Deno image, since Deno isn't
-installed on lab. Deno refuses npm packages less than 24 h old, so pin versions that are
-at least a day old in `deno.json`.
+The type check is `bun run check`. Bun isn't installed on lab, so run it in the Bun image:
+
+```sh
+podman run --rm --userns=keep-id -e HOME=/tmp -v "$PWD":/src -w /src docker.io/oven/bun:1.5.0-slim \
+  sh -c "bun install && bun run check"
+```
+
+`bun install` also updates `bun.lock` after a change in `package.json`; the image is built from
+exactly what's locked there. It refuses npm packages less than a day old (`bunfig.toml`).
 
 ## Pages
 

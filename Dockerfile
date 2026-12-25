@@ -1,17 +1,17 @@
-# Azalea website: Deno server (server/) + Svelte page built by Vite (web/ -> dist/).
-FROM denoland/deno:debian-2.9.9 AS build
+# Azalea website: Bun server (server/) + Svelte page built by Vite (web/ -> dist/).
+FROM oven/bun:1.5.0-slim AS build
 WORKDIR /src
-COPY deno.json ./
+COPY package.json bun.lock bunfig.toml ./
+RUN bun install --frozen-lockfile --production
 COPY web ./web
-RUN deno install && deno task build && chmod -R a+rX dist
+RUN bun run build && chmod -R a+rX dist
 
-FROM denoland/deno:debian-2.9.9
+FROM oven/bun:1.5.0-slim
 WORKDIR /app
 COPY server ./server
-RUN deno cache server/main.ts
 COPY --from=build /src/dist ./dist
-ENV DENO_DIR=/deno-dir AZALEA_DIST=/app/dist PORT=8080
+ENV AZALEA_DIST=/app/dist PORT=8080
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=60s \
-  CMD ["deno", "eval", "const r = await fetch('http://127.0.0.1:8080/healthz'); if (!r.ok) Deno.exit(1)"]
-ENTRYPOINT ["deno", "run", "--allow-net", "--allow-read", "--allow-write=/data", "--allow-env", "--allow-sys=hostname", "/app/server/main.ts"]
+  CMD ["bun", "-e", "const r = await fetch('http://127.0.0.1:8080/healthz'); if (!r.ok) process.exit(1)"]
+ENTRYPOINT ["bun", "--no-install", "/app/server/main.ts"]

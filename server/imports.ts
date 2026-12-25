@@ -1,5 +1,7 @@
 // Files that lab-azalea-export (a root timer on the host) copies out of the AMP servers
 // into /import every minute: names, vanilla stats, mod lists, Ledger block activity, AMP state.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+
 const join = (...parts: string[]) => parts.join("/");
 
 export const ACTIVITY_STEP = 600; // Ledger buckets are 10 minutes
@@ -37,7 +39,7 @@ export interface ServerImport {
 
 const readJson = <T>(path: string, fallback: T): T => {
   try {
-    return JSON.parse(Deno.readTextFileSync(path)) as T;
+    return JSON.parse(readFileSync(path, "utf8")) as T;
   } catch {
     return fallback;
   }
@@ -87,12 +89,12 @@ export class Imports {
 
     const stats = new Map<string, { mtime: number; stats: Record<string, Record<string, number>> }>();
     try {
-      for (const e of Deno.readDirSync(join(dir, "stats"))) {
-        if (!e.isFile || !e.name.endsWith(".json")) continue;
+      for (const e of readdirSync(join(dir, "stats"), { withFileTypes: true })) {
+        if (!e.isFile() || !e.name.endsWith(".json")) continue;
         const path = join(dir, "stats", e.name);
         const s = readJson<{ stats?: Record<string, Record<string, number>> }>(path, {});
         if (!s.stats) continue;
-        const mtime = Math.floor((Deno.statSync(path).mtime?.getTime() ?? 0) / 1000);
+        const mtime = Math.floor(statSync(path).mtimeMs / 1000);
         stats.set(e.name.slice(0, 36), { mtime, stats: s.stats });
       }
     } catch { /* no stats yet */ }
@@ -101,12 +103,12 @@ export class Imports {
     const counts = new Map<string, Record<string, number>>();
     const active: number[] = [];
     try {
-      for (const e of Deno.readDirSync(join(dir, "activity"))) {
-        const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(e.name);
+      for (const name of readdirSync(join(dir, "activity"))) {
+        const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
         if (!m) continue;
         const day = Date.parse(m[1] + "T00:00:00Z") / 1000;
         const d = readJson<{ buckets?: Record<string, string[]>; counts?: Record<string, Record<string, number>> }>(
-          join(dir, "activity", e.name),
+          join(dir, "activity", name),
           {},
         );
         for (const [t, uuids] of Object.entries(d.buckets ?? {})) buckets.set(Number(t), uuids);
